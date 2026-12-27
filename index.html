@@ -36,7 +36,7 @@ aside h1{font-size:17px;margin:0 8px 18px}aside h1 small{display:block;font-size
 .drop{grid-column:1/-1;border:2px dashed var(--br);border-radius:12px;padding:20px;text-align:center;cursor:pointer}.drop.on{background:var(--ln)}.ev{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}.ev span{border:1px solid var(--ln);border-radius:9px;padding:5px 10px;font-size:13px}.ev a{color:var(--br)}.ev button{border:0;padding:0 0 0 8px}
 </style></head><body>
 <section id="lock" class="box"><h2>Portal de Control de Backups</h2>
-<input id="url" type="url" placeholder="https://script.google.com/macros/s/AKfycbxPR-bzLLcj3gmkxMb8W8cWhYybwi3Zl3MmeEVkivkTtpEhIUZgXV7f_ojc7T8CTj2sCw/exec"><input id="key" type="password" placeholder="Clave de acceso"><button class="p" id="in">Entrar</button><button id="demo">Ver demo</button></section>
+<input id="url" type="url" placeholder="https://script.google.com/macros/s/AKfycbxPR-bzLLcj3gmkxMb8W8cWhYybwi3Zl3MmeEVkivkTtpEhIUZgXV7f_ojc7T8CTj2sCw/exec"><input id="key" type="password" placeholder="Clave de acceso" autocomplete="current-password"><button class="p" id="in">Entrar</button><button id="demo">Ver demo</button></section>
 <div id="app" class="sh" hidden>
 <aside><h1><small>PORTAL DE CONTROL</small>DE BACKUPS</h1><button data-v="res">Resumen</button><button data-v="inv">Inventario</button><button data-v="job">Trabajos</button><button data-v="his">Historial</button><button data-v="rst">Restauraciones</button><button data-v="rpo">Repositorios</button><button data-v="rpt">Reportes</button><button data-v="cfg">Configuración</button><button data-v="ayu">Ayuda</button></aside>
 <div><div class="top"><input id="q" type="search" placeholder="Buscar"><button id="new" class="p">Nuevo equipo</button><button id="ref">Actualizar</button><span id="sys"></span></div>
@@ -185,11 +185,27 @@ d.save(REP[k].replace(/\s+/g,'_')+'_'+hoy()+'.pdf');msg('PDF generado')}
 document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const s=b.dataset,d=$('#dg');
 if('x'in s)d.close();if(s.v){ver(s.v);if(s.v=='rpt')contar()}if(s.rs)restaurar(s.rs);if(s.ep)repo(D.Repositorios.find(x=>x.id==s.ep));if(s.dp)del('Repositorios',s.dp);if(s.h)historial(s.h);
 if(s.r){d.close();respaldo(s.r)}if(s.e)equipo(D.Equipos.find(x=>x.id==s.e));if(s.dr)del('Respaldos',s.dr);if(s.de)del('Equipos',s.de)});
-$('#in').onclick=async()=>{URL_=$('#url').value.trim();KEY=$('#key').value.trim();demo=false;if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(URL_))return msg('La URL no es válida');if(await load())store('bk_url',URL_)};
-$('#demo').onclick=()=>{demo=true;const R=[];TIPOS.forEach((t,i)=>{for(let n=0;n<40;n+=i+2)R.push({id:'r'+i+'-'+n,equipoId:'e'+i,fecha:dia(n+(i==2?12:0)),hora:'00:0'+i,resultado:i==3&&!n?'Fallido':n%5==4?'Parcial':'Exitoso',tamano:String((i+1)*120-n),probado:'No'})});
-D={Equipos:TIPOS.map((t,i)=>({id:'e'+i,nombre:t+' demo',tipo:t,usuario:'Usuario '+(i+1),so:SO[i%4],depto:i%2?'Ventas':'IT',tamano:'256',metodo:MET[i],destino:'Demo',politica:i==4?'Mensual':'Semanal',frecuencia:i==4?'30':'7',activo:'Sí'})),Respaldos:R,Restauraciones:[],Repositorios:[{id:'p1',nombre:'NAS demo',tipo:'NAS',capacidadTB:'10',usadoTB:'6.4'}]};load()};
-$('#new').onclick=()=>equipo();$('#nrp').onclick=()=>repo();ver('res');panel();$('#rep').onclick=pdf;$('#csv').onclick=csv;$('#ref').onclick=load;$('#out').onclick=()=>location.reload();
-['#q','#ft','#fd','#fm','#fe'].forEach(s=>$(s).oninput=table);
-const theme=t=>{document.documentElement.dataset.t=t;store('bk_t',t)};theme(store('bk_t')||'d');$('#th').onclick=()=>theme(document.documentElement.dataset.t=='d'?'l':'d');
+
+/* ===== ACCESO: guarda URL y clave para no volver a pedirlas ===== */
+async function entrar(u,k){
+ URL_=String(u||'').trim();KEY=String(k||'').trim();demo=false;
+ if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(URL_)){msg('La URL no es válida');return false}
+ const ok=await load();
+ if(ok){store('bk_url',URL_);store('bk_key',KEY)}
+ return ok;
+}
+$('#in').onclick=()=>entrar($('#url').value,$('#key').value);
+$('#url').addEventListener('keydown',e=>{if(e.key==='Enter'){$('#key').focus()}});
+$('#key').addEventListener('keydown',e=>{if(e.key==='Enter')$('#in').click()});
+
+/* ===== Cerrar sesión: borra la clave guardada y recarga ===== */
+$('#out').onclick=()=>{store('bk_key','');location.reload()};
+
+/* ===== Al cargar: rellena los campos y hace auto-login si ya hay datos guardados ===== */
 $('#url').value=store('bk_url')||'';
+$('#key').value=store('bk_key')||'';
+if($('#url').value&&$('#key').value){
+ const b=$('#in');b.disabled=true;b.textContent='Entrando…';
+ entrar($('#url').value,$('#key').value).then(()=>{b.disabled=false;b.textContent='Entrar'});
+}
 </script></body></html>
